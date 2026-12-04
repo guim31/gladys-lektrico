@@ -1,177 +1,420 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "Lektrico",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Lektrico EV chargers and energy meters, locally: charge state, power, energy, current, lock.",
+    "fr": "Bornes de recharge et compteurs Lektrico en local : état, puissance, énergie, courant, verrou.",
+    "de": "Lektrico Wallboxen und Zähler lokal: Ladezustand, Leistung, Energie, Strom, Sperre.",
+    "es": "Cargadores y contadores Lektrico en local: estado, potencia, energía, corriente y bloqueo."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
-  "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "docker_image": "ghcr.io/guim31/gladys-lektrico:1.0.0",
+  "gladys_version": ">=5.2.0",
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-lektrico/main/cover.png",
+  "categories": ["energy"],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Before you start",
+        "fr": "Avant de commencer",
+        "de": "Bevor du anfängst",
+        "es": "Antes de empezar"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "Gladys talks to the Lektrico charger (1P7K, 3P22K) or energy meter (EM, 3EM) on your local network, without the Lektrico cloud. Give each device a fixed IP address in your router, then enter it below.",
+        "fr": "Gladys dialogue avec la borne (1P7K, 3P22K) ou le compteur d'énergie (EM, 3EM) Lektrico sur votre réseau local, sans le cloud Lektrico. Donnez une adresse IP fixe à chaque appareil dans votre box, puis saisissez-la ci-dessous.",
+        "de": "Gladys spricht mit der Lektrico-Ladestation (1P7K, 3P22K) oder dem Energiezähler (EM, 3EM) in deinem lokalen Netzwerk, ohne die Lektrico-Cloud. Gib jedem Gerät in deinem Router eine feste IP-Adresse und trage sie unten ein.",
+        "es": "Gladys se comunica con el cargador (1P7K, 3P22K) o el contador de energía (EM, 3EM) Lektrico en su red local, sin la nube de Lektrico. Asigne una dirección IP fija a cada dispositivo en su router e introdúzcala abajo."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://lektri.co",
+          "label": {
+            "en": "Lektrico website",
+            "fr": "Site de Lektrico",
+            "de": "Lektrico-Website",
+            "es": "Sitio web de Lektrico"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "hosts",
+      "type": "string",
+      "label": {
+        "en": "Device IP addresses",
+        "fr": "Adresses IP des appareils",
+        "de": "IP-Adressen der Geräte",
+        "es": "Direcciones IP de los dispositivos"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
-    },
-    {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
       "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+        "en": "Chargers and meters, separated by commas.",
+        "fr": "Bornes et compteurs, séparés par des virgules.",
+        "de": "Ladestationen und Zähler, durch Kommas getrennt.",
+        "es": "Cargadores y contadores, separados por comas."
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
-    },
-    {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "placeholder": {
+        "en": "e.g. 192.0.2.10, 192.0.2.11",
+        "fr": "ex. 192.0.2.10, 192.0.2.11",
+        "de": "z. B. 192.0.2.10, 192.0.2.11",
+        "es": "p. ej. 192.0.2.10, 192.0.2.11"
+      },
       "required": false,
-      "default": "celsius",
+      "default": ""
+    },
+    {
+      "key": "poll_interval",
+      "type": "select",
+      "label": {
+        "en": "Refresh interval",
+        "fr": "Intervalle de rafraîchissement",
+        "de": "Aktualisierungsintervall",
+        "es": "Intervalo de actualización"
+      },
+      "description": {
+        "en": "How often the devices are read (four requests per charger).",
+        "fr": "Fréquence de lecture des appareils (quatre requêtes par borne).",
+        "de": "Wie oft die Geräte gelesen werden (vier Anfragen pro Ladestation).",
+        "es": "Frecuencia de lectura de los dispositivos (cuatro peticiones por cargador)."
+      },
+      "required": false,
+      "default": "30",
       "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
+        {
+          "value": "10",
+          "label": {
+            "en": "10 seconds",
+            "fr": "10 secondes",
+            "de": "10 Sekunden",
+            "es": "10 segundos"
+          }
+        },
+        {
+          "value": "15",
+          "label": {
+            "en": "15 seconds",
+            "fr": "15 secondes",
+            "de": "15 Sekunden",
+            "es": "15 segundos"
+          }
+        },
+        {
+          "value": "30",
+          "label": {
+            "en": "30 seconds",
+            "fr": "30 secondes",
+            "de": "30 Sekunden",
+            "es": "30 segundos"
+          }
+        },
+        {
+          "value": "60",
+          "label": {
+            "en": "1 minute",
+            "fr": "1 minute",
+            "de": "1 Minute",
+            "es": "1 minuto"
+          }
+        }
       ]
     },
     {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "key": "allow_control",
+      "type": "boolean",
+      "label": {
+        "en": "Allow charge commands",
+        "fr": "Autoriser les commandes de charge",
+        "de": "Ladebefehle erlauben",
+        "es": "Permitir órdenes de carga"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "Start and stop, current limit and lock from Gladys. Off by default: a command (or a scene) can stop the charge of a car.",
+        "fr": "Démarrer et arrêter, limite de courant et verrou depuis Gladys. Désactivé par défaut : une commande (ou une scène) peut couper la charge d'une voiture.",
+        "de": "Starten und Stoppen, Stromgrenze und Sperre aus Gladys. Standardmäßig aus: Ein Befehl (oder eine Szene) kann das Laden eines Autos beenden.",
+        "es": "Iniciar y detener, límite de corriente y bloqueo desde Gladys. Desactivado por defecto: una orden (o una escena) puede cortar la carga de un coche."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": false
+    },
+    {
+      "key": "language",
+      "type": "select",
+      "label": {
+        "en": "Language of the feature names",
+        "fr": "Langue des noms de fonctionnalités",
+        "de": "Sprache der Funktionsnamen",
+        "es": "Idioma de los nombres de las funciones"
+      },
+      "description": {
+        "en": "Names given to the features of new devices, and language of the texts they show.",
+        "fr": "Noms donnés aux fonctionnalités des nouveaux appareils, et langue des textes qu'ils affichent.",
+        "de": "Namen der Funktionen neuer Geräte und Sprache der angezeigten Texte.",
+        "es": "Nombres de las funciones de los dispositivos nuevos e idioma de los textos que muestran."
+      },
+      "required": false,
+      "default": "fr",
+      "options": [
+        {
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
+        }
+      ]
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "timeout_seconds": 60
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "vehicle_plugged",
+      "label": {
+        "en": "Lektrico: car plugged in",
+        "fr": "Lektrico : voiture branchée",
+        "de": "Lektrico: Auto angesteckt",
+        "es": "Lektrico: coche enchufado"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "A car was just plugged into the charger.",
+        "fr": "Une voiture vient d'être branchée sur la borne.",
+        "de": "Gerade wurde ein Auto an die Ladestation angesteckt.",
+        "es": "Se acaba de enchufar un coche al cargador."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
-          "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
-          ]
+          "label": {
+            "en": "Charger",
+            "fr": "Borne",
+            "de": "Ladestation",
+            "es": "Cargador"
+          }
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "charger",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Charger name",
+            "fr": "Nom de la borne",
+            "de": "Name der Ladestation",
+            "es": "Nombre del cargador"
+          }
+        }
+      ]
+    },
+    {
+      "key": "charge_finished",
+      "label": {
+        "en": "Lektrico: charge finished",
+        "fr": "Lektrico : charge terminée",
+        "de": "Lektrico: Laden beendet",
+        "es": "Lektrico: carga terminada"
+      },
+      "description": {
+        "en": "The car stopped drawing by itself: it is full, or reached the limit set in the car. A pause from the app, Gladys or the schedule does not count.",
+        "fr": "La voiture a cessé de consommer d'elle-même : elle est pleine, ou a atteint la limite réglée dans la voiture. Une pause par l'appli, Gladys ou la programmation ne compte pas.",
+        "de": "Das Auto zieht von selbst keinen Strom mehr: Es ist voll oder hat das im Auto eingestellte Limit erreicht. Eine Pause über die App, Gladys oder den Zeitplan zählt nicht.",
+        "es": "El coche ha dejado de consumir por sí mismo: está lleno o ha alcanzado el límite fijado en el coche. Una pausa desde la app, Gladys o la programación no cuenta."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Charger",
+            "fr": "Borne",
+            "de": "Ladestation",
+            "es": "Cargador"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "energy_kwh",
+          "type": "number",
+          "label": {
+            "en": "Energy charged (kWh)",
+            "fr": "Énergie chargée (kWh)",
+            "de": "Geladene Energie (kWh)",
+            "es": "Energía cargada (kWh)"
+          }
+        },
+        {
+          "key": "charger",
+          "type": "string",
+          "label": {
+            "en": "Charger name",
+            "fr": "Nom de la borne",
+            "de": "Name der Ladestation",
+            "es": "Nombre del cargador"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "charge_command",
+      "label": {
+        "en": "Lektrico charge command",
+        "fr": "Commande de charge Lektrico",
+        "de": "Lektrico-Ladebefehl",
+        "es": "Orden de carga Lektrico"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Start or stop the charge, or charge now whatever the schedule. Needs \"Allow charge commands\".",
+        "fr": "Démarre ou arrête la charge, ou charge tout de suite malgré la programmation. Demande « Autoriser les commandes de charge ».",
+        "de": "Startet oder stoppt das Laden, oder lädt sofort trotz Zeitplan. Braucht „Ladebefehle erlauben“.",
+        "es": "Inicia o detiene la carga, o carga ya pese a la programación. Requiere «Permitir órdenes de carga»."
+      },
+      "timeout_seconds": 30,
       "fields": [
         {
-          "key": "device",
+          "key": "charger",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "label": {
+            "en": "Charger",
+            "fr": "Borne",
+            "de": "Ladestation",
+            "es": "Cargador"
+          },
           "required": true
-        }
-      ],
-      "outputs": [
+        },
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "command",
+          "type": "select",
+          "label": {
+            "en": "Command",
+            "fr": "Commande",
+            "de": "Befehl",
+            "es": "Orden"
+          },
+          "required": true,
+          "options": [
+            {
+              "value": "start",
+              "label": {
+                "en": "Start the charge",
+                "fr": "Démarrer la charge",
+                "de": "Laden starten",
+                "es": "Iniciar la carga"
+              }
+            },
+            {
+              "value": "stop",
+              "label": {
+                "en": "Stop the charge",
+                "fr": "Arrêter la charge",
+                "de": "Laden stoppen",
+                "es": "Detener la carga"
+              }
+            },
+            {
+              "value": "override_schedule",
+              "label": {
+                "en": "Charge now (skip schedule)",
+                "fr": "Charger maintenant",
+                "de": "Jetzt laden",
+                "es": "Cargar ahora"
+              }
+            }
+          ]
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "lektrico",
+      "label": {
+        "en": "Lektrico",
+        "fr": "Lektrico",
+        "de": "Lektrico",
+        "es": "Lektrico"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Charger state, power, session energy and current limit, with buttons; or a meter's power.",
+        "fr": "État, puissance, énergie et limite de courant de la borne, avec boutons ; ou puissance du compteur.",
+        "de": "Zustand, Leistung, Energie und Stromgrenze der Ladestation mit Tasten; oder Leistung eines Zählers.",
+        "es": "Estado, potencia, energía y límite de corriente del cargador, con botones; o potencia del contador."
+      },
+      "icon": "zap",
+      "action_timeout_seconds": 30,
+      "settings": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Device",
+            "fr": "Appareil",
+            "de": "Gerät",
+            "es": "Dispositivo"
+          },
+          "required": true
+        },
+        {
+          "key": "show_controls",
+          "type": "boolean",
+          "label": {
+            "en": "Show the command buttons",
+            "fr": "Afficher les boutons de commande",
+            "de": "Befehlstasten anzeigen",
+            "es": "Mostrar los botones de órdenes"
+          },
+          "default": true
+        }
+      ]
     }
   ]
 }

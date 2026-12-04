@@ -1,0 +1,38 @@
+{
+  "_source": "Rebuilt from the lektricowifi parsing code (device_info/device_config) and the values of its mocked devices and of Home Assistant's lektrico test fixtures; not a capture.",
+  "Device_id.Get": {
+    "device_id": "1p7k_500007"
+  },
+  "charger_config.get": {
+    "serial_number": 500007,
+    "board_revision": "E"
+  },
+  "charger_info.get": {
+    "charger_state": "C",
+    "extended_charger_state": "C",
+    "session_energy": 3450.0,
+    "charging_time": 1820,
+    "session_id": 42,
+    "instant_power": 7210.4,
+    "currents": [31.35, 0.006, 0.011],
+    "voltages": [229.98, 0.0, 0.0],
+    "temperature": 39.8,
+    "total_charged_energy": 18.0,
+    "has_active_errors": false,
+    "fw_version": "1.45_beta",
+    "current_limit_reason": 0
+  },
+  "app_config.get": {
+    "headless": false,
+    "install_current": 32,
+    "led_max_brightness": 100,
+    "user_current": 32,
+    "precise_pwm_mode": false,
+    "load_balancing_mode": 0,
+    "charger_locked": false
+  },
+  "dynamic_current.get": {
+    "dynamic_current": 32,
+    "relay_mode": 1
+  }
+}

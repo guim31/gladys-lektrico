@@ -16,7 +16,7 @@ its only runtime dependency. It started from the official JavaScript template.
 ```bash
 npm install
 npm test                                  # node --test, the built-in runner
-node --test test/devices.test.js          # one file
+node --test test/hub.test.js              # one file
 node --test --test-name-pattern "plug"    # tests whose name matches
 npm run lint                              # ESLint
 npm run format:check                      # Prettier, as the CI runs it
@@ -31,16 +31,21 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+index.js                          SDK wiring only (registerHandlers, shutdown, connect)
+src/app.js                        every SDK handler, shared with the tests
+src/hub.js                        devices by address, refresh timer, states, triggers, commands
+src/devices.js                    Gladys device and states of a charger or a meter (FEATURE keys)
+src/lektrico/client.js            local JSON-RPC client (GET /rpc/<method>, POST /rpc)
+src/lektrico/model.js             pure mapping: Lektrico answers → Gladys values
+src/scenes.js                     scene action `charge_command`
+src/widgets.js                    dashboard widget `lektrico`
+src/i18n.js                       every text, en/fr/de/es; ActionFailure
+src/issues.js                     repeated failures logged once
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
-gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+gladys-assistant-integration.json manifest
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys
+test/                             node --test, fake Lektrico devices + the SDK's fake Gladys
+test/fixtures/lektrico/           answers per RPC method (rebuilt, see their _source)
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 
@@ -259,3 +264,41 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Docs `en`, `fr`, `de`, `es` avec les mêmes sections.
 - Chauffe, ouverture, sécurité : ne rien rendre pilotable « comme un thermostat » ou par un assistant
   vocal quand une erreur serait dangereuse (leçon d'OctoPrint).
+
+## Lektrico (cette intégration)
+
+**API utilisée** (pas de doc publique : celle de la bibliothèque `lektricowifi` de Lektrico, MIT, et de
+l'intégration HA `lektrico`) :
+
+- Lecture `GET http://<ip>/rpc/<méthode>` : la réponse est le résultat lui-même (pas d'enveloppe
+  JSON-RPC). Identification `Device_id.Get` (`1p7k_…`, `3p22k_…`, `m2w_81…` = EM, `m2w_83…` = 3EM)
+  puis `charger_config.get` / `M2w_config.Get` (`serial_number`). Borne : `charger_info.get` +
+  `app_config.get` + `dynamic_current.get` (+ `active_errors.get` si `has_active_errors`). Compteur :
+  `Meter_info.Get` (listes `current`, `voltage`, `active_p`, `power_factor`).
+- Écriture `POST /rpc` `{ src, id, method, params }` → `{ id, src, dst, result: true }`. Refus
+  supposé : `result: false` ou `error`.
+- Unités : `session_energy` en **Wh** (HA divise par 1000), `total_charged_energy` déjà en kWh,
+  `instant_power` en W. `current_limit_reason` est un indice (liste `CURRENT_LIMIT_REASON` de la
+  bibliothèque), `extended_charger_state` une lettre IEC 61851 étendue (tableau en tête de
+  `src/lektrico/model.js`).
+
+**Pièges et choix** :
+
+- **Fixtures reconstruites** : aucune capture brute publique. Elles suivent le code d'analyse de
+  `lektricowifi` et les valeurs de ses tests et de ceux de HA. À confirmer avec un vrai appareil
+  (champs `charger_locked`, forme exacte d'un refus).
+- **Commandes désactivées par défaut** (`allow_control`) : démarrer/arrêter, limite de courant
+  (`dynamic_current.set`, 0 = pause, 6 à 32 A, non mémorisée par la borne) et verrou
+  (`app_config.set charger_locked`) peuvent couper la charge d'une voiture. Les fonctionnalités
+  restent publiées `read_only: false` (structure stable) et chaque commande lève un ActionFailure.
+- L'énergie de la session est `electrical-vehicle-charge/last-charge-energy-added`, pas un
+  `energy-sensor` : le suivi d'énergie compterait la recharge deux fois (voir gladys-goecharger).
+- « Charge terminée » = passage C/D → B (la voiture cesse d'elle-même) ; B_PAUSE (appli, Gladys) et
+  B_SCHEDULER ne comptent pas. B après une session qui a chargé = `PAUSED_BY_VEHICLE`.
+- Compteur : puissances signées, bornes symétriques. Un EM (monophasé) n'a que `power`,
+  `current_l1`, `voltage_l1` (noms sans « L1 »).
+- Identité relue à chaque retour après une panne : l'adresse peut désigner un autre appareil.
+- Clés figées : fonctionnalités (`FEATURE` de `src/devices.js`, types d'id `charger` et `meter`),
+  déclencheurs `vehicle_plugged` et `charge_finished`, action de scène `charge_command`, widget
+  `lektrico` (réglages `device`, `show_controls` ; actions `start`, `stop`, `lock`, `unlock`,
+  `set_current`), action `test_connection`.

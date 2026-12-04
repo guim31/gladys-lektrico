@@ -30,6 +30,13 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+The integration stores nothing in `/data` and handles no secret: the Lektrico
+local API has no authentication. It only talks, over plain HTTP, to the
+addresses entered in its configuration on the local network, and never to the
+Internet. Anyone on that network can command a Lektrico device the same way:
+this is a property of the device, not of the integration. Charge commands stay
+refused until the user turns on "Allow charge commands".
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+and the Lektrico devices and their firmware.
