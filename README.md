@@ -92,6 +92,9 @@ servers, `test/helpers/fakeLektrico.js`) and the SDK's fake Gladys.
 - The Home Assistant
   [`lektrico`](https://github.com/home-assistant/core/tree/dev/homeassistant/components/lektrico)
   integration (Apache 2.0): the entities, units and test values.
+- Cover: the Lektrico logo and icon, as Lektrico supplied them to the
+  [Home Assistant brands](https://github.com/home-assistant/brands/tree/master/core_integrations/lektrico)
+  repository.
 
 ## License
 
