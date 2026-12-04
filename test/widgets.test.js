@@ -1,77 +1,106 @@
+// -----------------------------------------------------------------------------
+// The "lektrico" dashboard widget: valid content within the core's budget,
+// bound to features that exist, buttons only when commands are allowed, and
+// red failures for the actions.
+// -----------------------------------------------------------------------------
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateWidgetContent } from '@gladysassistant/integration-sdk';
-import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
-import { buildDiscoveredDevices } from '../src/devices/index.js';
-import { simulateLanSession } from '../src/devices/plug.js';
-import { DEMO_STATUS_WIDGET, WIDGETS, refreshWidgets } from '../src/widgets.js';
-import { normalizeConfig } from '../src/config.js';
+import { WIDGET_ACTION, WIDGET_KEY, boundFeatureIds } from '../src/widgets.js';
+import { createWorld } from './helpers/world.js';
 
-const gladys = createFakeGladys();
-const config = normalizeConfig();
-const demoStatus = WIDGETS[DEMO_STATUS_WIDGET];
+const LANGS = ['en', 'fr', 'de', 'es'];
 
-// What the SDK passes to onWidgetGet, plus the config index.js adds.
-const getContent = (cfg = config) =>
-  demoStatus.get(gladys, { settings: {}, language: 'en', units: 'metric', config: cfg });
+async function content(world, device, settings = {}, language = 'fr') {
+  const ack = await world.fake.widgetGet(WIDGET_KEY, {
+    settings: { device: device.external_id, ...settings },
+    language,
+  });
+  assert.equal(ack.success, true, JSON.stringify(ack));
+  return ack.data.content;
+}
 
-test('the demo_status content is rendered exactly as sent', async () => {
-  // [] = nothing the core would drop, truncate or trim to the content budget.
-  assert.deepEqual(validateWidgetContent(await getContent()), []);
-});
-
-test('the degraded plug connection content is valid too', async () => {
-  simulateLanSession(false);
-  try {
-    const content = await getContent();
-    assert.deepEqual(validateWidgetContent(content), []);
-    const status = content.components.find((component) => component.type === 'status');
-    assert.ok(
-      status.items.some((item) => item.color === 'warning'),
-      'degraded shows a warning',
-    );
-  } finally {
-    simulateLanSession(true);
+test('charger and meter content: valid, within budget, bound to real features', async (t) => {
+  const world = await createWorld({
+    fixtures: ['charging', 'error', 'threeEm', 'em'],
+    config: { allow_control: true },
+  });
+  t.after(() => world.stop());
+  for (const device of world.fake.discoveredDevices) {
+    for (const language of LANGS) {
+      const data = await content(world, device, {}, language);
+      assert.deepEqual(validateWidgetContent(data), [], `${device.name} ${language}`);
+      assert.ok(data.components.length <= 8);
+      assert.ok(data.components.filter((c) => c.type === 'text').length <= 2);
+      const ids = new Set(device.features.map((f) => f.external_id));
+      for (const id of boundFeatureIds(data)) {
+        assert.ok(ids.has(id), `${id} is not a feature of ${device.name}`);
+      }
+    }
   }
-});
-
-test('the live tiles reference features the integration publishes', async () => {
-  const featureIds = new Set(
-    buildDiscoveredDevices(gladys, config).flatMap((device) =>
-      device.features.map((feature) => feature.external_id),
-    ),
+  const [charger] = world.fake.discoveredDevices;
+  const buttons = (await content(world, charger)).components.filter((c) => c.type === 'button');
+  assert.deepEqual(
+    buttons.map((b) => b.action.key),
+    [WIDGET_ACTION.START, WIDGET_ACTION.STOP, WIDGET_ACTION.LOCK, WIDGET_ACTION.SET_CURRENT],
   );
-  const liveTiles = (await getContent()).components.filter((c) => c.device_feature);
-  assert.ok(liveTiles.length > 0, 'the template demonstrates a device-bound tile');
-  for (const tile of liveTiles) {
-    assert.ok(featureIds.has(tile.device_feature), `unknown feature ${tile.device_feature}`);
-  }
-});
-
-test('every button action of the content is handled and answers a short toast', async () => {
-  const buttons = (await getContent()).components.filter((c) => c.type === 'button' && c.action);
-  assert.ok(buttons.length > 0, 'the template demonstrates a widget action');
-  for (const { action } of buttons) {
-    const message = await demoStatus.action(gladys, {
-      actionKey: action.key,
-      params: action.params ?? {},
-      settings: {},
-      config,
-    });
-    assert.ok(message.en, 'the toast carries at least the mandatory `en` text');
-    assert.ok(message.en.length <= 200, 'toasts are capped at 200 characters');
-  }
-});
-
-test('an unknown widget action fails, so the user sees the error', async () => {
-  await assert.rejects(
-    demoStatus.action(gladys, { actionKey: 'unknown', params: {}, settings: {}, config }),
-    /Unknown widget action/,
+  assert.ok(
+    buttons.every((b) => b.style === 'secondary'),
+    'never primary (dark mode)',
   );
+  assert.equal(buttons[0].icon, 'check-circle', 'charging: Start marked by its icon');
 });
 
-test('refreshWidgets nudges every widget', () => {
-  const fresh = createFakeGladys();
-  refreshWidgets(fresh);
-  assert.deepEqual(fresh.fake.widgetRefreshes, Object.keys(WIDGETS));
+test('no buttons while commands are off, or when the widget setting hides them', async (t) => {
+  const off = await createWorld({ fixtures: ['charging'] });
+  t.after(() => off.stop());
+  const device = off.fake.discoveredDevices[0];
+  assert.equal(
+    (await content(off, device)).components.filter((c) => c.type === 'button').length,
+    0,
+  );
+
+  const on = await createWorld({ fixtures: ['charging'], config: { allow_control: true } });
+  t.after(() => on.stop());
+  const hidden = await content(on, on.fake.discoveredDevices[0], {
+    hide: ['charge_buttons', 'lock_button', 'current_button'],
+  });
+  assert.equal(hidden.components.filter((c) => c.type === 'button').length, 0);
+});
+
+test('widget actions: green on success, red with a message on failure', async (t) => {
+  const world = await createWorld({ fixtures: ['charging'], config: { allow_control: true } });
+  t.after(() => world.stop());
+  const settings = { device: world.fake.discoveredDevices[0].external_id };
+  const act = (key, values) => world.fake.widgetAction(WIDGET_KEY, key, {}, { settings, values });
+
+  const stop = await act(WIDGET_ACTION.STOP);
+  assert.equal(stop.success, true);
+  assert.equal(world.chargers[0].commands.at(-1).method, 'charge.stop');
+
+  const current = await act(WIDGET_ACTION.SET_CURRENT, { amps: 16 });
+  assert.equal(current.success, true);
+  assert.deepEqual(world.chargers[0].commands.at(-1).params, { dynamic_current: 16 });
+
+  const missing = await act(WIDGET_ACTION.SET_CURRENT);
+  assert.equal(missing.success, false);
+  assert.match(missing.error.fr, /Gladys 5\.2\.0/);
+
+  world.chargers[0].refuseCommands = true;
+  const refused = await act(WIDGET_ACTION.LOCK);
+  assert.equal(refused.success, false);
+  assert.match(refused.error.es, /ha rechazado la orden/);
+});
+
+test('without a device, or an unknown one, the widget says what to do', async (t) => {
+  const world = await createWorld({ fixtures: ['em'] });
+  t.after(() => world.stop());
+  const empty = await world.fake.widgetGet(WIDGET_KEY, { settings: {}, language: 'de' });
+  assert.match(empty.data.content.components[0].text, /Wähle/);
+  const unknown = await world.fake.widgetGet(WIDGET_KEY, {
+    settings: { device: 'ext:test-integration:charger:1' },
+    language: 'en',
+  });
+  assert.match(unknown.data.content.components[0].text, /no longer configured/);
 });

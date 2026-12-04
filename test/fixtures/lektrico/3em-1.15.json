@@ -1,0 +1,23 @@
+{
+  "_source": "Rebuilt from the lektricowifi parsing code (device_info/device_config) and the values of its mocked devices and of Home Assistant's lektrico test fixtures; not a capture.",
+  "Device_id.Get": {
+    "device_id": "m2w_83800001"
+  },
+  "M2w_config.Get": {
+    "serial_number": 800001,
+    "board_revision": "A"
+  },
+  "Meter_info.Get": {
+    "current": [5.31, 1.42, 2.04],
+    "voltage": [231.1, 230.4, 232.0],
+    "active_p": [1203.2, -301.7, 452.9],
+    "power_factor": [0.97, -0.92, 0.95]
+  },
+  "App_config.Get": {
+    "load_balancing_mode": 1,
+    "breaker_rating": 40
+  },
+  "Sw_version.Get": {
+    "fw_version": "1.15"
+  }
+}

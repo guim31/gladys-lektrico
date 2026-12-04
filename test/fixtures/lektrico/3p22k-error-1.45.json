@@ -1,0 +1,50 @@
+{
+  "_source": "Rebuilt from the lektricowifi parsing code (device_info/device_config) and the values of its mocked devices and of Home Assistant's lektrico test fixtures; not a capture.",
+  "Device_id.Get": {
+    "device_id": "3p22k_600012"
+  },
+  "charger_config.get": {
+    "serial_number": 600012,
+    "board_revision": "C"
+  },
+  "charger_info.get": {
+    "charger_state": "E",
+    "extended_charger_state": "E",
+    "session_energy": 0.0,
+    "charging_time": 0,
+    "session_id": 13,
+    "instant_power": 0.0,
+    "currents": [0.0, 0.0, 0.0],
+    "voltages": [230.1, 231.0, 229.5],
+    "temperature": 78.4,
+    "total_charged_energy": 812.5,
+    "has_active_errors": true,
+    "fw_version": "1.45",
+    "current_limit_reason": 8
+  },
+  "app_config.get": {
+    "headless": false,
+    "install_current": 32,
+    "led_max_brightness": 20,
+    "user_current": 32,
+    "precise_pwm_mode": false,
+    "load_balancing_mode": 0,
+    "charger_locked": false
+  },
+  "dynamic_current.get": {
+    "dynamic_current": 32,
+    "relay_mode": 3
+  },
+  "active_errors.get": {
+    "state_e_activated": false,
+    "overtemp": true,
+    "critical_temp": true,
+    "overcurrent": false,
+    "meter_fault": false,
+    "undervoltage_error": false,
+    "overvoltage_error": false,
+    "rcd_error": false,
+    "cp_diode_failure": false,
+    "contactor_failure": false
+  }
+}
