@@ -99,7 +99,6 @@ export async function startFakeLektrico(fixture) {
     },
   };
 
-  const sockets = new Set();
   let port = 0;
   let server = null;
 
@@ -114,13 +113,12 @@ export async function startFakeLektrico(fixture) {
         const isText = typeof answer === 'string';
         res.writeHead(status, {
           'content-type': isText && answer.startsWith('<') ? 'text/html' : 'application/json',
+          // No keep-alive: a socket the fake destroys (power cut) while undici
+          // still holds it makes Node 22's fetch throw after the test ended.
+          connection: 'close',
         });
         res.end(isText ? answer : JSON.stringify(answer));
       });
-    });
-    server.on('connection', (socket) => {
-      sockets.add(socket);
-      socket.on('close', () => sockets.delete(socket));
     });
     await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
     port = server.address().port;
@@ -134,10 +132,11 @@ export async function startFakeLektrico(fixture) {
     },
     /** Power cut: the address stops answering (connection refused). */
     async powerOff() {
-      for (const socket of sockets) {
-        socket.destroy();
-      }
-      await new Promise((resolve) => server.close(resolve));
+      // closeAllConnections, not socket.destroy(): Node 22's HTTP server
+      // keeps a parser per tracked connection and throws later otherwise.
+      const closed = new Promise((resolve) => server.close(resolve));
+      server.closeAllConnections();
+      await closed;
     },
     async powerOn() {
       await listen();
