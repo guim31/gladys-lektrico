@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-04
+
 ### Added
 
 - Lektrico 1P7K and 3P22K chargers over the local API: connector and charging
@@ -28,4 +30,5 @@ the notes of the version's GitHub Release.
 - A "Test the connection" button, and documentation in English, French, German
   and Spanish.
 
-[Unreleased]: https://github.com/guim31/gladys-lektrico/commits/main
+[Unreleased]: https://github.com/guim31/gladys-lektrico/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-lektrico/releases/tag/v1.0.0
