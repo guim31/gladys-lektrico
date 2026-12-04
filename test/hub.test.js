@@ -384,3 +384,65 @@ test('not configured: says what to enter, and starts once the address is given',
   assert.equal(world.fake.discoveredDevices.length, 1);
   assert.match(world.fake.connectionStatus.message.en, /Ignored, not an address: \*\*\*/);
 });
+
+test('a pause the charger imposes is not a finished charge (current under 6 A, balancing)', async (t) => {
+  const world = await createWorld({ fixtures: ['charging'], config: ALLOW });
+  t.after(() => world.stop());
+  const charger = world.chargers[0];
+  // Gladys sets the limit to 0: the car stops drawing (B), held by the charger.
+  charger.answers.get('dynamic_current.get').dynamic_current = 0;
+  charger.setState('B');
+  await world.hub.cycle({ force: true });
+  assert.deepEqual(world.fake.sceneEvents, []);
+  assert.equal(lastState(world, '500007', FEATURE.CHARGING_STATE), CHARGING.PAUSED_BY_CHARGER);
+
+  // A load balancing pause (limit reason "em"), the same.
+  charger.answers.get('dynamic_current.get').dynamic_current = 32;
+  charger.setState('C');
+  await world.hub.cycle({ force: true });
+  charger.info.current_limit_reason = 6;
+  charger.setState('B');
+  await world.hub.cycle({ force: true });
+  assert.deepEqual(world.fake.sceneEvents, []);
+});
+
+test('one missed answer is forgiven; offline after two, connector unavailable and idle', async (t) => {
+  const world = await createWorld({ fixtures: ['charging'] });
+  t.after(() => world.stop());
+  await world.chargers[0].powerOff();
+  await world.hub.cycle({ force: true });
+  assert.equal(lastState(world, '500007', FEATURE.ONLINE), 1, 'first miss tolerated');
+  assert.deepEqual(world.fake.connectionStatus, { connected: true });
+  await world.hub.cycle({ force: true });
+  assert.equal(lastState(world, '500007', FEATURE.ONLINE), 0);
+  assert.equal(lastState(world, '500007', FEATURE.CHARGING_STATE), CHARGING.IDLE);
+});
+
+test('another Lektrico device at a known address is published', async (t) => {
+  const world = await createWorld({ fixtures: ['charging'] });
+  t.after(() => world.stop());
+  const charger = world.chargers[0];
+  await charger.powerOff();
+  await world.hub.cycle({ force: true });
+  await world.hub.cycle({ force: true });
+  charger.answers.get('device_id.get').device_id = '1p7k_999111';
+  charger.answers.get('charger_config.get').serial_number = 999111;
+  await charger.powerOn();
+  await world.hub.cycle({ force: true });
+  assert.deepEqual(
+    world.fake.discoveredDevices.map((d) => d.external_id),
+    ['ext:test-integration:charger:999111'],
+  );
+});
+
+test('a command answered after the read-back budget still succeeds quickly', async (t) => {
+  const world = await createWorld({ fixtures: ['charging'], config: ALLOW });
+  t.after(() => world.stop());
+  const device = world.fake.discoveredDevices[0];
+  // The read-back hangs: the command acknowledges anyway.
+  t.mock.method(world.hub.client, 'readCharger', () => new Promise(() => {}));
+  const started = performance.now();
+  const ack = await world.fake.setValue(device, featureOf(device, FEATURE.CHARGE), 0);
+  assert.equal(ack.success, true);
+  assert.ok(performance.now() - started < 4000);
+});

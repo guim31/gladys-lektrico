@@ -485,6 +485,18 @@ export const MESSAGES = {
       es: 'Cargador desbloqueado.',
     },
   },
+  unknownCommand: {
+    en: 'Unknown command: update the integration.',
+    fr: "Commande inconnue : mettez à jour l'intégration.",
+    de: 'Unbekannter Befehl: Aktualisiere die Integration.',
+    es: 'Orden desconocida: actualice la integración.',
+  },
+  readOnly: {
+    en: 'This feature cannot be controlled.',
+    fr: 'Cette fonctionnalité ne se pilote pas.',
+    de: 'Diese Funktion lässt sich nicht steuern.',
+    es: 'Esta función no se puede controlar.',
+  },
   noCurrentReceived: {
     en: 'No current received: Gladys 5.2.0 or later is needed.',
     fr: 'Aucun courant reçu : Gladys 5.2.0 ou plus récent est nécessaire.',

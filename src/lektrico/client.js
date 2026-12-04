@@ -45,18 +45,23 @@ export const RPC_SOURCE = 'gladys';
 /**
  * @param {object} [options]
  * @param {typeof fetch} [options.fetch]
- * @param {number} [options.timeoutMs] lektricowifi waits 8 s
+ * @param {number} [options.timeoutMs] reads; lektricowifi waits 8 s
+ * @param {number} [options.commandTimeoutMs] commands: Gladys waits 5 s for a device command
  */
-export function createClient({ fetch: fetchImpl = globalThis.fetch, timeoutMs = 8000 } = {}) {
+export function createClient({
+  fetch: fetchImpl = globalThis.fetch,
+  timeoutMs = 8000,
+  commandTimeoutMs = 4000,
+} = {}) {
   let nextId = 10000000;
 
-  async function request(host, path, init = {}) {
+  async function request(host, path, init = {}, timeout = timeoutMs) {
     let response;
     try {
       response = await fetchImpl(`http://${host}${path}`, {
         ...init,
         headers: { accept: 'application/json', ...(init.headers ?? {}) },
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: AbortSignal.timeout(timeout),
       });
     } catch (err) {
       const reason =
@@ -163,12 +168,22 @@ export function createClient({ fetch: fetchImpl = globalThis.fetch, timeoutMs = 
       if (params !== undefined) {
         payload.params = params;
       }
-      const body = await request(host, '/rpc', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      if (body.error !== undefined || body.result === false) {
+      const body = await request(
+        host,
+        '/rpc',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(payload),
+        },
+        Math.min(timeoutMs, commandTimeoutMs),
+      );
+      // Success is `result: true` (lektricowifi's tests); anything else, refused.
+      if (
+        (body.error !== undefined && body.error !== null) ||
+        body.result === false ||
+        !('result' in body)
+      ) {
         const reason =
           typeof body.error?.message === 'string' ? body.error.message : JSON.stringify(body.error);
         throw new LektricoError(ERROR_KINDS.REJECTED, `${host} refused ${method} (${reason})`, {

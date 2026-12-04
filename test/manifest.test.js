@@ -105,7 +105,7 @@ test('scene actions, scene triggers and widgets match the code', () => {
   const command = manifest.scene_actions[0].fields.find((f) => f.key === 'command');
   assert.deepEqual(command.options.map((o) => o.value).sort(), Object.keys(CHARGE_COMMANDS).sort());
   assert.deepEqual(keysOf(manifest.scene_actions[0].fields), ['charger', 'command']);
-  assert.deepEqual(keysOf(manifest.widgets[0].settings), ['device', 'show_controls']);
+  assert.deepEqual(keysOf(manifest.widgets[0].settings), ['device', 'hide']);
 
   // The event data the hub sends: device (filter), then the variables.
   const [plugged, finished] = manifest.scene_triggers;

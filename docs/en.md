@@ -31,7 +31,7 @@ grid connection sees the export of solar panels as a negative power.
 
 1. Install the integration: **Integrations → Install from GitHub**, address
    `https://github.com/guim31/gladys-lektrico`.
-2. In **IP addresses of the devices**, enter the address of each charger and meter, separated by
+2. In **Device IP addresses**, enter the address of each charger and meter, separated by
    commas.
 3. Choose the **refresh interval** (30 seconds by default). A charger answers four requests per
    reading: do not go below what your network handles comfortably.
@@ -75,7 +75,7 @@ The **Lektrico** widget shows a device chosen in its settings:
 
 - for a charger: power, session energy and current limit (live), state, what limits the current
   and errors, then the **Start**, **Stop**, **Lock/Unlock** and **Current limit** buttons, only
-  when commands are allowed; the **Show the command buttons** setting hides them;
+  when commands are allowed; the **Hide** setting can leave them out, one by one, as well as the state block;
 - for a meter: the power, and the power per phase on a 3EM.
 
 ## Limits

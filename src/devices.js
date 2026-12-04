@@ -359,7 +359,12 @@ export function offlineStates(gladys, unit) {
   const ids = deviceIds(gladys, unit);
   const states = [{ device_feature_external_id: ids.feature(FEATURE.ONLINE), state: 0 }];
   if (unit.kind === DEVICE_KIND.CHARGER) {
-    states.push({ device_feature_external_id: ids.feature(FEATURE.CONNECTOR_STATUS), state: 3 });
+    // Unavailable and idle: a scene on "charging" must not stay true while
+    // nobody knows. The other values keep their last reading.
+    states.push(
+      { device_feature_external_id: ids.feature(FEATURE.CONNECTOR_STATUS), state: 3 },
+      { device_feature_external_id: ids.feature(FEATURE.CHARGING_STATE), state: 4 },
+    );
   }
   return states;
 }

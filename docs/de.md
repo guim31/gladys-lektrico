@@ -79,8 +79,8 @@ Das Widget **Lektrico** zeigt ein Gerät, das du in seinen Einstellungen wählst
 
 - für eine Ladestation: Leistung, Energie der Sitzung und Stromgrenze (live), Zustand, was den Strom
   begrenzt und Fehler, dann die Tasten **Starten**, **Stoppen**, **Sperren/Entsperren** und
-  **Stromgrenze**, nur wenn Befehle erlaubt sind; die Einstellung **Befehlstasten anzeigen**
-  blendet sie aus;
+  **Stromgrenze**, nur wenn Befehle erlaubt sind; die Einstellung **Ausblenden** kann
+  sie einzeln weglassen, ebenso den Zustandsblock;
 - für einen Zähler: die Leistung, und die Leistung pro Phase bei einem 3EM.
 
 ## Grenzen

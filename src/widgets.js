@@ -3,8 +3,9 @@
 //
 // Charger: 3 live tiles (bound to the device features, they follow the states
 // without a refresh), 1 status list, and — when "Allow charge commands" is on
-// and the widget setting `show_controls` too — 4 buttons: start, stop,
-// lock/unlock, current limit. 8 components, the core's budget.
+// unless the widget setting `hide` says otherwise — 4 buttons: start, stop,
+// lock/unlock, current limit. 8 components, the core's budget. `hide` can
+// also drop the status block.
 // Meter: live tiles of the power, per phase on a 3EM.
 //
 // The lock state is marked by its icon, never by the `primary` style,
@@ -50,8 +51,10 @@ const STATE_COLORS = {
   [STATE.UNKNOWN]: WIDGET_COLORS.NEUTRAL,
 };
 
-const asBoolean = (value, fallback) =>
-  value === undefined || value === null ? fallback : value === true || value === 'true';
+/** What the widget setting `hide` (multi_select) can hide: keys forever. */
+export const HIDEABLE = ['status', 'charge_buttons', 'lock_button', 'current_button'];
+
+const hiddenSet = (value) => new Set(Array.isArray(value) ? value : value ? [value] : []);
 
 /**
  * The content of the widget for one device.
@@ -59,9 +62,10 @@ const asBoolean = (value, fallback) =>
  * @param {object} options.unit the hub's unit (info null when it never answered)
  * @param {string} options.deviceExternalId
  * @param {string} options.language
- * @param {boolean} options.controls show the command buttons
+ * @param {boolean} options.controls commands allowed
+ * @param {Set<string>} [options.hidden] blocks hidden by the widget setting
  */
-export function buildContent({ unit, deviceExternalId, language, controls }) {
+export function buildContent({ unit, deviceExternalId, language, controls, hidden = new Set() }) {
   const text = pick(WIDGET_TEXT, language);
   const featureId = (key) => `${deviceExternalId}:${key}`;
   const phases = MODELS[unit.model]?.phases ?? 1;
@@ -116,7 +120,9 @@ export function buildContent({ unit, deviceExternalId, language, controls }) {
       color: WIDGET_COLORS.DANGER,
     });
   }
-  components.push({ type: 'status', items });
+  if (!hidden.has('status')) {
+    components.push({ type: 'status', items });
+  }
 
   if (controls) {
     const button = (label, icon, key) => ({
@@ -127,36 +133,42 @@ export function buildContent({ unit, deviceExternalId, language, controls }) {
       action: { key },
     });
     const charging = r.state === STATE.CHARGING;
-    components.push(
-      button(text.start, charging ? 'check-circle' : 'play', WIDGET_ACTION.START),
-      button(text.stop, charging ? 'pause-circle' : 'check-circle', WIDGET_ACTION.STOP),
-      r.locked === 1
-        ? button(text.unlock, 'lock', WIDGET_ACTION.UNLOCK)
-        : button(text.lock, 'unlock', WIDGET_ACTION.LOCK),
-      {
-        type: 'button',
-        label: text.setCurrent,
-        icon: 'sliders',
-        style: 'secondary',
-        action: {
-          key: WIDGET_ACTION.SET_CURRENT,
-          fields: [
-            {
-              key: 'amps',
-              type: 'number',
-              // Form labels must be multi-language objects (core validation).
-              label: Object.fromEntries(
-                LANGS.map((lang) => [lang, WIDGET_TEXT[lang].currentField]),
-              ),
-              required: true,
-              min: 0,
-              max: MAX_CURRENT,
-              default: r.dynamicCurrent ?? MAX_CURRENT,
-            },
-          ],
-        },
+    if (!hidden.has('charge_buttons')) {
+      components.push(
+        button(text.start, charging ? 'check-circle' : 'play', WIDGET_ACTION.START),
+        button(text.stop, charging ? 'pause-circle' : 'check-circle', WIDGET_ACTION.STOP),
+      );
+    }
+    if (!hidden.has('lock_button')) {
+      components.push(
+        r.locked === 1
+          ? button(text.unlock, 'lock', WIDGET_ACTION.UNLOCK)
+          : button(text.lock, 'unlock', WIDGET_ACTION.LOCK),
+      );
+    }
+  }
+  if (controls && !hidden.has('current_button')) {
+    components.push({
+      type: 'button',
+      label: text.setCurrent,
+      icon: 'sliders',
+      style: 'secondary',
+      action: {
+        key: WIDGET_ACTION.SET_CURRENT,
+        fields: [
+          {
+            key: 'amps',
+            type: 'number',
+            // Form labels must be multi-language objects (core validation).
+            label: Object.fromEntries(LANGS.map((lang) => [lang, WIDGET_TEXT[lang].currentField])),
+            required: true,
+            min: 0,
+            max: MAX_CURRENT,
+            default: r.dynamicCurrent ?? MAX_CURRENT,
+          },
+        ],
       },
-    );
+    });
   }
   return { ttl_seconds: 60, components };
 }
@@ -195,9 +207,9 @@ export function createWidget(hub) {
       if (!unit) {
         return messageContent(text.unknownDevice);
       }
-      const controls =
-        Boolean(hub.config?.allow_control) && asBoolean(settings.show_controls, true);
-      return buildContent({ unit, deviceExternalId, language, controls });
+      const controls = Boolean(hub.config?.allow_control);
+      const hidden = hiddenSet(settings.hide);
+      return buildContent({ unit, deviceExternalId, language, controls, hidden });
     },
 
     async action(actionKey, _params, { settings = {}, values } = {}) {
@@ -218,7 +230,7 @@ export function createWidget(hub) {
           }
           return hub.setCurrent(device, values.amps);
         default:
-          throw new Error(`Unknown widget action ${actionKey}`);
+          throw new ActionFailure(MESSAGES.unknownCommand);
       }
     },
   };

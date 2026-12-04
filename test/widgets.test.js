@@ -63,7 +63,9 @@ test('no buttons while commands are off, or when the widget setting hides them',
 
   const on = await createWorld({ fixtures: ['charging'], config: { allow_control: true } });
   t.after(() => on.stop());
-  const hidden = await content(on, on.fake.discoveredDevices[0], { show_controls: false });
+  const hidden = await content(on, on.fake.discoveredDevices[0], {
+    hide: ['charge_buttons', 'lock_button', 'current_button'],
+  });
   assert.equal(hidden.components.filter((c) => c.type === 'button').length, 0);
 });
 

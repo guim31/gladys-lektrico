@@ -117,3 +117,19 @@ test('client: an older firmware without dynamic_current.get keeps the info value
   const data = await createClient({ timeoutMs: 1000 }).readCharger(host);
   assert.equal(data.dynamic_current, 20);
 });
+
+test('client: a success may carry "error": null; an answer without result is a refusal', async (t) => {
+  const client = createClient({ timeoutMs: 1000 });
+  const ok = await server(t, (req, res) => res.end('{"id":1,"result":true,"error":null}'));
+  assert.equal(await kindOf(client.call(ok, 'charge.stop')), 'resolved');
+  const empty = await server(t, (req, res) => res.end('{"id":1}'));
+  assert.equal(await kindOf(client.call(empty, 'charge.stop')), ERROR_KINDS.REJECTED);
+});
+
+test('older firmware: state_machine_e_activated counts as the state E flag', () => {
+  const r = chargerReadings(
+    { extended_charger_state: 'E', has_active_errors: true, state_machine_e_activated: true },
+    1,
+  );
+  assert.deepEqual(r.errors, ['state_e_activated']);
+});

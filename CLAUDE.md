@@ -300,5 +300,5 @@ l'intégration HA `lektrico`) :
 - Identité relue à chaque retour après une panne : l'adresse peut désigner un autre appareil.
 - Clés figées : fonctionnalités (`FEATURE` de `src/devices.js`, types d'id `charger` et `meter`),
   déclencheurs `vehicle_plugged` et `charge_finished`, action de scène `charge_command`, widget
-  `lektrico` (réglages `device`, `show_controls` ; actions `start`, `stop`, `lock`, `unlock`,
+  `lektrico` (réglages `device`, `hide` = `status`, `charge_buttons`, `lock_button`, `current_button` ; actions `start`, `stop`, `lock`, `unlock`,
   `set_current`), action `test_connection`.

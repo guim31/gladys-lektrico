@@ -80,7 +80,7 @@ El widget **Lektrico** muestra un dispositivo elegido en sus ajustes:
 - para un cargador: potencia, energía de la sesión y límite de corriente (en directo), estado, lo
   que limita la corriente y errores, y luego los botones **Iniciar**, **Detener**,
   **Bloquear/Desbloquear** y **Límite de corriente**, solo cuando las órdenes están permitidas; el
-  ajuste **Mostrar los botones de órdenes** los oculta;
+  ajuste **Ocultar** puede quitarlos uno a uno, así como el bloque de estado;
 - para un contador: la potencia, y la potencia por fase en un 3EM.
 
 ## Límites

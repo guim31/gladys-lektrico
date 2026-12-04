@@ -28,11 +28,9 @@ export function registerHandlers(gladys, options = {}) {
   const widget = createWidget(hub);
 
   // Resolved once the hub has started; the handlers wait for it, so a command
-  // arriving during the first read is not lost.
-  let resolveReady;
-  let ready = new Promise((resolve) => {
-    resolveReady = resolve;
-  });
+  // arriving during the first read is not lost. Each start owns its promise: a
+  // configuration update during the first start waits for its own start.
+  let ready = Promise.resolve();
   const whenReady =
     (fn) =>
     async (...args) => {
@@ -40,26 +38,36 @@ export function registerHandlers(gladys, options = {}) {
       return fn(...args);
     };
 
-  async function start(rawConfig) {
+  async function run(rawConfig) {
     try {
-      await hub.start(normalizeConfig(rawConfig));
+      await hub.start(normalizeConfig(await rawConfig));
     } catch (err) {
       logger.error(`Initialization failed: ${err.message}`);
       await gladys.setConnectionStatus(false, MESSAGES.initFailed).catch(() => {});
-    } finally {
-      resolveReady();
     }
   }
 
+  // Starts run one after the other, the latest configuration last.
+  let chain = Promise.resolve();
+  function start(rawConfig) {
+    chain = chain.then(() => run(rawConfig));
+    ready = chain;
+    return chain;
+  }
+
   gladys.on('connected', async () => {
-    await start(await gladys.getConfig());
+    // Claim the start before reading the config, so handlers wait for it.
+    let release;
+    const config = new Promise((resolve) => {
+      release = resolve;
+    });
+    const started = start(config);
+    release(gladys.getConfig());
+    await started;
   });
 
   gladys.onConfigUpdated(async (newConfig) => {
     logger.info('Configuration updated');
-    ready = new Promise((resolve) => {
-      resolveReady = resolve;
-    });
     await start(newConfig);
   });
 

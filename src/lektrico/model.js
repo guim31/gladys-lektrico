@@ -13,7 +13,10 @@
 //   A            no car             AVAILABLE    IDLE                  unplugged
 //   B            car, not drawing   OCCUPIED     EV_CONNECTED, or
 //                                               PAUSED_BY_VEHICLE once the
-//                                               session charged something
+//                                               session charged something, or
+//                                               PAUSED_BY_CHARGER when the
+//                                               charger holds it back
+//                                               (heldByCharger)
 //   B_AUTH       waits for an RFID  OCCUPIED     EV_CONNECTED          plugged
 //                card or the app
 //   B_PAUSE      paused (app, Gladys) OCCUPIED   PAUSED_BY_CHARGER     plugged
@@ -156,7 +159,25 @@ export function activeErrors(info) {
   if (!info?.has_active_errors) {
     return [];
   }
-  return ERROR_FLAGS.filter((flag) => info[flag] === true);
+  // Older firmware names the first flag `state_machine_e_activated` (lektricowifi).
+  const flags = { state_e_activated: info.state_machine_e_activated, ...info };
+  return ERROR_FLAGS.filter((flag) => flags[flag] === true);
+}
+
+/** Limit reasons that leave the car free to draw: a B state is then the car's own choice. */
+const FREE_LIMITS = new Set(['no_limit', 'installation_current', 'user_limit']);
+
+/**
+ * In state B (car plugged in, not drawing): did the charger hold the charge
+ * back (dynamic current under 6 A, load balancing, schedule…) rather than
+ * the car stop by itself (full, or its own limit)?
+ */
+export function heldByCharger(info) {
+  const dynamic = Number(info?.dynamic_current);
+  if (Number.isFinite(dynamic) && dynamic < MIN_CHARGING_CURRENT) {
+    return true;
+  }
+  return !FREE_LIMITS.has(limitReason(info));
 }
 
 /** The highest dynamic current of both chargers (32 A, the hardware limit). */
@@ -188,8 +209,12 @@ export function chargerReadings(info, phases) {
     charging = CHARGING.CHARGING;
   } else if (state === STATE.CONNECTED) {
     connector = CONNECTOR.OCCUPIED;
-    charging =
-      (num(info.session_energy) ?? 0) > 0 ? CHARGING.PAUSED_BY_VEHICLE : CHARGING.EV_CONNECTED;
+    if (heldByCharger(info)) {
+      charging = CHARGING.PAUSED_BY_CHARGER;
+    } else {
+      charging =
+        (num(info.session_energy) ?? 0) > 0 ? CHARGING.PAUSED_BY_VEHICLE : CHARGING.EV_CONNECTED;
+    }
   } else if (state === STATE.NEED_AUTH) {
     connector = CONNECTOR.OCCUPIED;
     charging = CHARGING.EV_CONNECTED;

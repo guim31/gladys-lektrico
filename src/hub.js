@@ -25,6 +25,7 @@ import {
   STATE,
   chargerReadings,
   chargerState,
+  heldByCharger,
 } from './lektrico/model.js';
 import {
   FEATURE,
@@ -102,6 +103,8 @@ export class LektricoHub {
     this.failures = new Map();
     this.inFlight = new Map();
     this.polledAt = new Map();
+    /** Host → consecutive failed reads. */
+    this.missed = new Map();
     this.issues = createIssueLog(logger);
     this.announced = new Set();
     this.lastConnectionStatus = null;
@@ -117,6 +120,7 @@ export class LektricoHub {
     this.units.clear();
     this.failures.clear();
     this.polledAt.clear();
+    this.missed.clear();
     this.lastConnectionStatus = null;
     this.rememberCreatedDevices();
     if (!isConfigured(config)) {
@@ -215,10 +219,13 @@ export class LektricoHub {
       logger.debug('Gladys unreachable: refresh skipped');
       return;
     }
-    const knownBefore = new Set(this.answered().map((unit) => unit.host));
+    const idOf = (unit) => deviceIds(this.gladys, unit).device;
+    const knownBefore = new Set(this.answered().map(idOf));
     await Promise.all(this.config.hosts.map((host) => this.pollHost(host, { force })));
     await this.reportConnection();
-    const appeared = this.answered().some((unit) => !knownBefore.has(unit.host));
+    // A device seen for the first time (off at startup, or another device at
+    // a known address): publish it.
+    const appeared = this.answered().some((unit) => !knownBefore.has(idOf(unit)));
     if (appeared && publish) {
       await this.publishDevices().catch((err) =>
         logger.error(`Publishing the devices failed: ${err.message}`),
@@ -255,6 +262,10 @@ export class LektricoHub {
       if (!unit || unit.info === null || !unit.online) {
         const identity = await this.client.identify(host);
         if (!unit || unit.serial !== identity.serial || unit.model !== identity.model) {
+          if (unit) {
+            logger.warn(`${host}: now ${identity.deviceId}, was ${unit.model}_${unit.serial}`);
+            await this.markOffline(host);
+          }
           unit = { host, ...identity, info: null, online: false };
         } else {
           unit = { ...unit, firmware: identity.firmware };
@@ -268,12 +279,21 @@ export class LektricoHub {
       if (!(err instanceof LektricoError)) {
         throw err;
       }
+      // One missed answer from a device that was online is forgiven (a weak
+      // Wi-Fi link): it goes offline on the second one in a row.
+      const missed = (this.missed.get(host) ?? 0) + 1;
+      this.missed.set(host, missed);
+      if (unit?.online && missed < 2) {
+        logger.debug(`${host}: ${err.message} (first miss, tolerated)`);
+        return;
+      }
       this.failures.set(host, err);
       this.issues.fail(host, `${host}: ${err.message}`);
       await this.markOffline(host);
       return;
     }
 
+    this.missed.delete(host);
     this.failures.delete(host);
     const previous = this.units.get(host);
     const current = { ...unit, info, online: true };
@@ -313,7 +333,7 @@ export class LektricoHub {
     if (!unit) {
       return;
     }
-    if (unit.online) {
+    if (unit.online || unit.info === null) {
       unit.online = false;
       this.gladys.requestWidgetRefresh(WIDGET_KEY);
     }
@@ -350,7 +370,9 @@ export class LektricoHub {
         .publishSceneEvent(SCENE_TRIGGER.VEHICLE_PLUGGED, { device: ids.device, charger: name })
         .catch((err) => logger.error(`Scene event vehicle_plugged refused: ${err.message}`));
     }
-    if (before === STATE.CHARGING && after === STATE.CONNECTED) {
+    // The car stopped by itself: not a pause the charger imposed (current
+    // limit under 6 A, load balancing, schedule), which also shows as B.
+    if (before === STATE.CHARGING && after === STATE.CONNECTED && !heldByCharger(unit.info)) {
       const r = chargerReadings(unit.info, MODELS[unit.model].phases);
       const data = { device: ids.device, charger: name, energy_kwh: r.sessionKwh };
       logger.info(`${name}: charge finished (${r.sessionKwh} kWh)`);
@@ -453,14 +475,25 @@ export class LektricoHub {
       throw err;
     }
     logger.info(`${displayName(this.gladys, unit)}: ${what}`);
-    await this.pollHost(unit.host, { force: true });
+    // Read back so Gladys shows what the charger did, but within the 5 s
+    // the core waits for a device command: past 2 s the read goes on alone.
+    const readBack = this.pollHost(unit.host, { force: true }).catch((err) =>
+      logger.warn(`${unit.host}: read after the command failed (${err.message})`),
+    );
+    await Promise.race([readBack, new Promise((resolve) => this.delay(2000, resolve))]);
+  }
+
+  /** A timer that never keeps the process alive. */
+  delay(ms, callback) {
+    const timer = setTimeout(callback, ms);
+    timer.unref?.();
   }
 
   /** @param {'start'|'stop'|'override_schedule'} command */
   async chargeCommand(deviceExternalId, command) {
     const unit = this.commandTarget(deviceExternalId);
     if (!(command in CHARGE_COMMANDS)) {
-      throw new Error(`Unknown charge command ${command}`);
+      throw new ActionFailure(MESSAGES.unknownCommand);
     }
     // charge.start carries a tag, as lektricowifi sends it.
     const params = command === 'start' ? { tag: 'GLADYS' } : undefined;
@@ -516,7 +549,7 @@ export class LektricoHub {
       case ids.feature(FEATURE.LOCKED):
         return this.setLock(device.external_id, Number(value) === 1);
       default:
-        throw new Error(`${feature.external_id} is read-only`);
+        throw new ActionFailure(MESSAGES.readOnly);
     }
   }
 

@@ -84,7 +84,7 @@ Le widget **Lektrico** affiche un appareil choisi dans ses réglages :
 - pour une borne : puissance, énergie de la session et limite de courant (en direct), état, ce qui
   limite le courant et erreurs, puis les boutons **Démarrer**, **Arrêter**,
   **Verrouiller/Déverrouiller** et **Limite de courant**, seulement quand les commandes sont
-  autorisées ; le réglage **Afficher les boutons de commande** les masque ;
+  autorisées ; le réglage **Masquer** peut les retirer un à un, ainsi que le bloc d'état ;
 - pour un compteur : la puissance, et la puissance par phase sur un 3EM.
 
 ## Limites

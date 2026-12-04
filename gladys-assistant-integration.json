@@ -404,15 +404,58 @@
           "required": true
         },
         {
-          "key": "show_controls",
-          "type": "boolean",
+          "key": "hide",
+          "type": "multi_select",
           "label": {
-            "en": "Show the command buttons",
-            "fr": "Afficher les boutons de commande",
-            "de": "Befehlstasten anzeigen",
-            "es": "Mostrar los botones de órdenes"
+            "en": "Hide",
+            "fr": "Masquer",
+            "de": "Ausblenden",
+            "es": "Ocultar"
           },
-          "default": true
+          "description": {
+            "en": "Blocks to leave out of the widget. The buttons only show when charge commands are allowed.",
+            "fr": "Blocs à retirer du widget. Les boutons n'apparaissent que si les commandes de charge sont autorisées.",
+            "de": "Blöcke, die im Widget fehlen sollen. Die Tasten erscheinen nur, wenn Ladebefehle erlaubt sind.",
+            "es": "Bloques que se quitan del widget. Los botones solo aparecen si se permiten las órdenes de carga."
+          },
+          "options": [
+            {
+              "value": "status",
+              "label": {
+                "en": "State and limits",
+                "fr": "État et limites",
+                "de": "Zustand und Grenzen",
+                "es": "Estado y límites"
+              }
+            },
+            {
+              "value": "charge_buttons",
+              "label": {
+                "en": "Start and stop",
+                "fr": "Démarrer et arrêter",
+                "de": "Starten und Stoppen",
+                "es": "Iniciar y detener"
+              }
+            },
+            {
+              "value": "lock_button",
+              "label": {
+                "en": "Lock button",
+                "fr": "Bouton verrou",
+                "de": "Sperrtaste",
+                "es": "Botón de bloqueo"
+              }
+            },
+            {
+              "value": "current_button",
+              "label": {
+                "en": "Current limit button",
+                "fr": "Bouton limite de courant",
+                "de": "Stromgrenze-Taste",
+                "es": "Botón de límite"
+              }
+            }
+          ]
         }
       ]
     }
