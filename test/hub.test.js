@@ -396,14 +396,23 @@ test('a pause the charger imposes is not a finished charge (current under 6 A, b
   assert.deepEqual(world.fake.sceneEvents, []);
   assert.equal(lastState(world, '500007', FEATURE.CHARGING_STATE), CHARGING.PAUSED_BY_CHARGER);
 
-  // A load balancing pause (limit reason "em"), the same.
+  // A schedule pause, the same.
   charger.answers.get('dynamic_current.get').dynamic_current = 32;
   charger.setState('C');
   await world.hub.cycle({ force: true });
-  charger.info.current_limit_reason = 6;
+  charger.info.current_limit_reason = 4;
   charger.setState('B');
   await world.hub.cycle({ force: true });
   assert.deepEqual(world.fake.sceneEvents, []);
+
+  // A dynamic limit of 16 A only lowers the current: the car stopping is a finished charge.
+  charger.info.current_limit_reason = 3;
+  charger.answers.get('dynamic_current.get').dynamic_current = 16;
+  charger.setState('C');
+  await world.hub.cycle({ force: true });
+  charger.setState('B');
+  await world.hub.cycle({ force: true });
+  assert.equal(world.fake.sceneEvents.at(-1)?.key, SCENE_TRIGGER.CHARGE_FINISHED);
 });
 
 test('one missed answer is forgiven; offline after two, connector unavailable and idle', async (t) => {
@@ -416,6 +425,7 @@ test('one missed answer is forgiven; offline after two, connector unavailable an
   await world.hub.cycle({ force: true });
   assert.equal(lastState(world, '500007', FEATURE.ONLINE), 0);
   assert.equal(lastState(world, '500007', FEATURE.CHARGING_STATE), CHARGING.IDLE);
+  assert.equal(lastState(world, '500007', FEATURE.CHARGE), 0);
 });
 
 test('another Lektrico device at a known address is published', async (t) => {
@@ -444,5 +454,5 @@ test('a command answered after the read-back budget still succeeds quickly', asy
   const started = performance.now();
   const ack = await world.fake.setValue(device, featureOf(device, FEATURE.CHARGE), 0);
   assert.equal(ack.success, true);
-  assert.ok(performance.now() - started < 4000);
+  assert.ok(performance.now() - started < 5000, 'within the 5 s the core waits');
 });

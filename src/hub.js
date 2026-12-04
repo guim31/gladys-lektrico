@@ -333,7 +333,8 @@ export class LektricoHub {
     if (!unit) {
       return;
     }
-    if (unit.online || unit.info === null) {
+    if (unit.online || (unit.info === null && !unit.offlineNoticed)) {
+      unit.offlineNoticed = true;
       unit.online = false;
       this.gladys.requestWidgetRefresh(WIDGET_KEY);
     }
@@ -466,6 +467,7 @@ export class LektricoHub {
 
   /** Send, then read back so Gladys shows what the charger did. */
   async send(unit, method, params, what) {
+    const started = performance.now();
     try {
       await this.client.call(unit.host, method, params);
     } catch (err) {
@@ -480,7 +482,8 @@ export class LektricoHub {
     const readBack = this.pollHost(unit.host, { force: true }).catch((err) =>
       logger.warn(`${unit.host}: read after the command failed (${err.message})`),
     );
-    await Promise.race([readBack, new Promise((resolve) => this.delay(2000, resolve))]);
+    const left = Math.max(0, 4500 - (performance.now() - started));
+    await Promise.race([readBack, new Promise((resolve) => this.delay(left, resolve))]);
   }
 
   /** A timer that never keeps the process alive. */

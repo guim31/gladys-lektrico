@@ -164,8 +164,18 @@ export function activeErrors(info) {
   return ERROR_FLAGS.filter((flag) => flags[flag] === true);
 }
 
-/** Limit reasons that leave the car free to draw: a B state is then the car's own choice. */
-const FREE_LIMITS = new Set(['no_limit', 'installation_current', 'user_limit']);
+/**
+ * Limit reasons that stop the charge whatever the current. The others (a
+ * dynamic limit, the load balancing of a Lektrico meter, OCPP) only lower the
+ * current, and hold the charge back only below 6 A.
+ */
+const BLOCKING_LIMITS = new Set([
+  'schedule',
+  'em_offline',
+  'overtemperature',
+  'switching_phases',
+  '1p_charging_disabled',
+]);
 
 /**
  * In state B (car plugged in, not drawing): did the charger hold the charge
@@ -177,7 +187,7 @@ export function heldByCharger(info) {
   if (Number.isFinite(dynamic) && dynamic < MIN_CHARGING_CURRENT) {
     return true;
   }
-  return !FREE_LIMITS.has(limitReason(info));
+  return BLOCKING_LIMITS.has(limitReason(info));
 }
 
 /** The highest dynamic current of both chargers (32 A, the hardware limit). */

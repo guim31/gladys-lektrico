@@ -51,7 +51,7 @@ export const RPC_SOURCE = 'gladys';
 export function createClient({
   fetch: fetchImpl = globalThis.fetch,
   timeoutMs = 8000,
-  commandTimeoutMs = 4000,
+  commandTimeoutMs = 3000,
 } = {}) {
   let nextId = 10000000;
 

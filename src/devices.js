@@ -364,6 +364,7 @@ export function offlineStates(gladys, unit) {
     states.push(
       { device_feature_external_id: ids.feature(FEATURE.CONNECTOR_STATUS), state: 3 },
       { device_feature_external_id: ids.feature(FEATURE.CHARGING_STATE), state: 4 },
+      { device_feature_external_id: ids.feature(FEATURE.CHARGE), state: 0 },
     );
   }
   return states;
